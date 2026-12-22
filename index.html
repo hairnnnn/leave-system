@@ -231,8 +231,23 @@
         alert('請先選擇或新增員工姓名');
         return;
       }
-      const startDate = `${startYear.value}${startMonth.value}${startDay.value} ${startHour.value}${startMinute.value}`;
-      const endDate = `${endYear.value}${endMonth.value}${endDay.value} ${endHour.value}${endMinute.value}`;
+
+      const startDate = [
+        document.getElementById('startYear').value,
+        document.getElementById('startMonth').value,
+        document.getElementById('startDay').value,
+        document.getElementById('startHour').value,
+        document.getElementById('startMinute').value
+      ].join(' ');
+
+      const endDate = [
+        document.getElementById('endYear').value,
+        document.getElementById('endMonth').value,
+        document.getElementById('endDay').value,
+        document.getElementById('endHour').value,
+        document.getElementById('endMinute').value
+      ].join(' ');
+
       const leaveType = document.getElementById('leaveType').value;
       const note = document.getElementById('noteInput').value.trim();
 
