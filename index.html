@@ -213,7 +213,7 @@
           <div class="rounded-xl border border-slate-100 bg-slate-50 p-3">
             <div class="flex justify-between font-medium text-slate-800">
               <span>${r.employee}・${r.leaveType}</span>
-              <span class="text-xs text-slate-400">${r.timestamp || ''}</span>
+              <span class="text-xs text-slate-400">${r.totalHours !== undefined && r.totalHours !== '' ? `${r.totalHours} 小時` : (r.timestamp || '')}</span>
             </div>
             <div class="text-xs text-slate-600 mt-1">${r.startDate} 至 ${r.endDate}</div>
             ${r.note ? `<div class="text-xs text-slate-500 mt-1">備註：${r.note}</div>` : ''}
@@ -233,22 +233,20 @@
         return;
       }
 
-      const startDate = [
-        document.getElementById('startYear').value,
-        document.getElementById('startMonth').value,
-        document.getElementById('startDay').value,
-        document.getElementById('startHour').value,
-        document.getElementById('startMinute').value
-      ].join(' ');
+      const startYear = document.getElementById('startYear').value;
+      const startMonth = document.getElementById('startMonth').value;
+      const startDay = document.getElementById('startDay').value;
+      const startHour = document.getElementById('startHour').value;
+      const startMinute = document.getElementById('startMinute').value;
 
-      const endDate = [
-        document.getElementById('endYear').value,
-        document.getElementById('endMonth').value,
-        document.getElementById('endDay').value,
-        document.getElementById('endHour').value,
-        document.getElementById('endMinute').value
-      ].join(' ');
+      const endYear = document.getElementById('endYear').value;
+      const endMonth = document.getElementById('endMonth').value;
+      const endDay = document.getElementById('endDay').value;
+      const endHour = document.getElementById('endHour').value;
+      const endMinute = document.getElementById('endMinute').value;
 
+      const startDate = `${startYear}${startMonth}${startDay} ${startHour}${startMinute}`;
+      const endDate = `${endYear}${endMonth}${endDay} ${endHour}${endMinute}`;
       const leaveType = document.getElementById('leaveType').value;
       const note = document.getElementById('noteInput').value.trim();
 
@@ -262,6 +260,16 @@
           body: JSON.stringify({
             employee,
             leaveType,
+            startYear,
+            startMonth,
+            startDay,
+            startHour,
+            startMinute,
+            endYear,
+            endMonth,
+            endDay,
+            endHour,
+            endMinute,
             startDate,
             endDate,
             note,
