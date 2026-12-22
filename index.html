@@ -16,7 +16,7 @@
       <!-- 員工下拉選單 + 新增 -->
       <div class="mt-4 flex gap-2">
         <select id="employeeSelect" class="flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
-          <option value="楊姿瑜">楊姿瑜（駐點員工）</option>
+          <option value="">請選擇或新增員工</option>
         </select>
         <button id="addEmployeeBtn" type="button" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-medium">
           ＋新增
@@ -31,7 +31,7 @@
         <div id="clockText" class="text-4xl font-bold tracking-wider mt-1"></div>
       </section>
 
-      <!-- 民國年請假區間 -->
+      <!-- 民國年請假區間（含時分） -->
       <section class="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/60">
         <div class="text-sm font-semibold text-slate-700">請假時間（民國年）</div>
 
@@ -40,6 +40,10 @@
           <select id="startMonth" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
           <select id="startDay" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
         </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <select id="startHour" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
+          <select id="startMinute" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
+        </div>
 
         <div class="text-center text-xs text-slate-400">至</div>
 
@@ -47,6 +51,10 @@
           <select id="endYear" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
           <select id="endMonth" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
           <select id="endDay" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-xs">
+          <select id="endHour" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
+          <select id="endMinute" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
         </div>
 
         <div class="grid grid-cols-2 gap-2">
@@ -112,6 +120,10 @@
       document.getElementById('clockText').textContent = now.toTimeString().slice(0, 8);
     }
 
+    function pad2(n) {
+      return String(n).padStart(2, '0');
+    }
+
     function initDateSelects() {
       const now = new Date();
       const rocYear = now.getFullYear() - 1911;
@@ -124,6 +136,11 @@
 
       const months = Array.from({ length: 12 }, (_, i) => i + 1);
       const days = Array.from({ length: 31 }, (_, i) => i + 1);
+      const hours = Array.from({ length: 24 }, (_, i) => `${pad2(i)}時`);
+      const minutes = Array.from({ length: 60 }, (_, i) => `${pad2(i)}分`);
+
+      const curHour = `${pad2(now.getHours())}時`;
+      const curMinute = `${pad2(now.getMinutes())}分`;
 
       fill('startYear', years.map(y => `民國${y}年`), `民國${rocYear}年`);
       fill('endYear', years.map(y => `民國${y}年`), `民國${rocYear}年`);
@@ -131,6 +148,11 @@
       fill('endMonth', months.map(m => `${m}月`), `${now.getMonth() + 1}月`);
       fill('startDay', days.map(d => `${d}日`), `${now.getDate()}日`);
       fill('endDay', days.map(d => `${d}日`), `${now.getDate()}日`);
+
+      fill('startHour', hours, curHour);
+      fill('endHour', hours, curHour);
+      fill('startMinute', minutes, curMinute);
+      fill('endMinute', minutes, curMinute);
     }
 
     function compressImage(file) {
@@ -205,8 +227,12 @@
     document.getElementById('submitLeaveBtn').addEventListener('click', async () => {
       const btn = document.getElementById('submitLeaveBtn');
       const employee = document.getElementById('employeeSelect').value;
-      const startDate = `${startYear.value}${startMonth.value}${startDay.value}`;
-      const endDate = `${endYear.value}${endMonth.value}${endDay.value}`;
+      if (!employee) {
+        alert('請先選擇或新增員工姓名');
+        return;
+      }
+      const startDate = `${startYear.value}${startMonth.value}${startDay.value} ${startHour.value}${startMinute.value}`;
+      const endDate = `${endYear.value}${endMonth.value}${endDay.value} ${endHour.value}${endMinute.value}`;
       const leaveType = document.getElementById('leaveType').value;
       const note = document.getElementById('noteInput').value.trim();
 
