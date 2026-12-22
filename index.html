@@ -127,7 +127,8 @@
     function initDateSelects() {
       const now = new Date();
       const rocYear = now.getFullYear() - 1911;
-      const years = [rocYear - 1, rocYear, rocYear + 1];
+      const years = ['民國115年', '民國116年'];
+      const defaultYear = years.includes(`民國${rocYear}年`) ? `民國${rocYear}年` : '民國115年';
 
       const fill = (id, items, selected) => {
         const el = document.getElementById(id);
@@ -142,8 +143,8 @@
       const curHour = `${pad2(now.getHours())}時`;
       const curMinute = `${pad2(now.getMinutes())}分`;
 
-      fill('startYear', years.map(y => `民國${y}年`), `民國${rocYear}年`);
-      fill('endYear', years.map(y => `民國${y}年`), `民國${rocYear}年`);
+      fill('startYear', years, defaultYear);
+      fill('endYear', years, defaultYear);
       fill('startMonth', months.map(m => `${m}月`), `${now.getMonth() + 1}月`);
       fill('endMonth', months.map(m => `${m}月`), `${now.getMonth() + 1}月`);
       fill('startDay', days.map(d => `${d}日`), `${now.getDate()}日`);
