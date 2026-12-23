@@ -13,13 +13,16 @@
       <h1 class="text-xl font-bold text-slate-900">請假系統</h1>
       <p class="text-xs text-slate-500 mt-0.5">雲端同步版（Google 試算表／硬碟）</p>
 
-      <!-- 員工下拉選單 + 新增 -->
+      <!-- 員工下拉選單 + 新增 / 移除 -->
       <div class="mt-4 flex gap-2">
         <select id="employeeSelect" class="flex-1 rounded-xl border border-slate-300 px-3 py-2.5 text-sm bg-white">
           <option value="">請選擇或新增員工</option>
         </select>
         <button id="addEmployeeBtn" type="button" class="px-3 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-medium">
           ＋新增
+        </button>
+        <button id="removeEmployeeBtn" type="button" title="移除目前選取的員工" class="px-2.5 py-2.5 rounded-xl bg-slate-100 hover:bg-rose-100 hover:text-rose-700 text-sm font-medium">
+          移除
         </button>
       </div>
     </header>
@@ -108,8 +111,32 @@
 
   <script>
     const API_URL = 'https://script.google.com/macros/s/AKfycbxGLVFkqZopD2qYuV_heQVy84ZJlFJ6VbZhJzWwu9RWBZMizMAl5RqZ74IzDg88d3l68A/exec';
+    const STORAGE_KEY = 'leave_system_employees_v1';
 
     let compressedImageBase64 = '';
+
+    function getSavedEmployees() {
+      try {
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        return Array.isArray(list) ? list : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveEmployees(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function renderEmployeeSelect(selectedName = '') {
+      const select = document.getElementById('employeeSelect');
+      const employees = getSavedEmployees();
+      select.innerHTML = '<option value="">請選擇或新增員工</option>' +
+        employees.map(name => `<option value="${name}">${name}</option>`).join('');
+      if (selectedName && employees.includes(selectedName)) {
+        select.value = selectedName;
+      }
+    }
 
     function updateClock() {
       const now = new Date();
@@ -192,12 +219,25 @@
     document.getElementById('addEmployeeBtn').addEventListener('click', () => {
       const name = prompt('請輸入新員工姓名：')?.trim();
       if (!name) return;
+      const list = getSavedEmployees();
+      if (!list.includes(name)) {
+        list.push(name);
+        saveEmployees(list);
+      }
+      renderEmployeeSelect(name);
+    });
+
+    document.getElementById('removeEmployeeBtn').addEventListener('click', () => {
       const select = document.getElementById('employeeSelect');
-      const opt = document.createElement('option');
-      opt.value = name;
-      opt.textContent = name;
-      select.appendChild(opt);
-      select.value = name;
+      const current = select.value;
+      if (!current) {
+        alert('請先選擇要移除的員工');
+        return;
+      }
+      if (!confirm(`確定要移除「${current}」嗎？`)) return;
+      const next = getSavedEmployees().filter(n => n !== current);
+      saveEmployees(next);
+      renderEmployeeSelect('');
     });
 
     async function loadRecords() {
@@ -297,6 +337,7 @@
 
     document.getElementById('refreshBtn').addEventListener('click', loadRecords);
 
+    renderEmployeeSelect();
     updateClock();
     setInterval(updateClock, 1000);
     initDateSelects();
