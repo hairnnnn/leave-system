@@ -34,9 +34,14 @@
         <div id="clockText" class="text-4xl font-bold tracking-wider mt-1"></div>
       </section>
 
-      <!-- 民國年請假區間（含時分） -->
+      <!-- 民國年請假區間（含時分與午休扣除） -->
       <section class="rounded-2xl border border-slate-200 p-4 space-y-3 bg-slate-50/60">
-        <div class="text-sm font-semibold text-slate-700">請假時間（民國年）</div>
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-sm font-semibold text-slate-700">請假時間（民國年）</div>
+          <span id="previewHoursBadge" class="text-xs px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-medium">
+            預估 0 小時
+          </span>
+        </div>
 
         <div class="grid grid-cols-3 gap-2 text-xs">
           <select id="startYear" class="rounded-lg border border-slate-300 p-2 bg-white"></select>
@@ -61,6 +66,11 @@
         </div>
 
         <div class="grid grid-cols-2 gap-2">
+          <select id="lunchBreakSelect" class="rounded-lg border border-slate-300 p-2.5 text-xs bg-white">
+            <option value="none">午休：不扣除</option>
+            <option value="12:00-13:00">午休：12:00-13:00（扣1小時）</option>
+            <option value="12:00-13:30">午休：12:00-13:30（扣1.5小時）</option>
+          </select>
           <select id="leaveType" class="rounded-lg border border-slate-300 p-2.5 text-sm bg-white">
             <option value="病假">病假</option>
             <option value="事假">事假</option>
@@ -76,8 +86,9 @@
             <option value="陪產假">陪產假</option>
             <option value="輪值補修">輪值補修</option>
           </select>
-          <input id="noteInput" type="text" placeholder="備註（選填）" class="rounded-lg border border-slate-300 p-2.5 text-sm bg-white" />
         </div>
+
+        <input id="noteInput" type="text" placeholder="備註（選填）" class="w-full rounded-lg border border-slate-300 p-2.5 text-sm bg-white" />
       </section>
 
       <!-- 雙大按鈕：送出請假單 / 上傳假單圖片 -->
@@ -138,6 +149,63 @@
     let compressedImageBase64 = '';
     let latestRows = [];
     let cloudEmployees = [];
+
+    function parseNum(v) {
+      return Number(String(v || '').replace(/\D/g, ''));
+    }
+
+    function rocToDateTime(yStr, mStr, dStr, hStr, minStr) {
+      const y = parseNum(yStr) + 1911;
+      const m = parseNum(mStr);
+      const d = parseNum(dStr);
+      const h = parseNum(hStr);
+      const min = parseNum(minStr);
+      return new Date(y, m - 1, d, h, min, 0);
+    }
+
+    function calcPreviewHours() {
+      const startDt = rocToDateTime(
+        document.getElementById('startYear').value,
+        document.getElementById('startMonth').value,
+        document.getElementById('startDay').value,
+        document.getElementById('startHour').value,
+        document.getElementById('startMinute').value
+      );
+      const endDt = rocToDateTime(
+        document.getElementById('endYear').value,
+        document.getElementById('endMonth').value,
+        document.getElementById('endDay').value,
+        document.getElementById('endHour').value,
+        document.getElementById('endMinute').value
+      );
+      const diffMs = endDt - startDt;
+      if (diffMs <= 0) return 0;
+
+      const lunchBreak = document.getElementById('lunchBreakSelect').value;
+      let spec = null;
+      if (lunchBreak === '12:00-13:00') spec = { startMin: 720, endMin: 780 };
+      if (lunchBreak === '12:00-13:30') spec = { startMin: 720, endMin: 810 };
+
+      let breakMs = 0;
+      if (spec) {
+        const cursorDay = new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate());
+        const lastDay = new Date(endDt.getFullYear(), endDt.getMonth(), endDt.getDate());
+        while (cursorDay <= lastDay) {
+          const breakStart = new Date(cursorDay.getFullYear(), cursorDay.getMonth(), cursorDay.getDate(), Math.floor(spec.startMin / 60), spec.startMin % 60, 0);
+          const breakEnd = new Date(cursorDay.getFullYear(), cursorDay.getMonth(), cursorDay.getDate(), Math.floor(spec.endMin / 60), spec.endMin % 60, 0);
+          const overlapStart = Math.max(startDt.getTime(), breakStart.getTime());
+          const overlapEnd = Math.min(endDt.getTime(), breakEnd.getTime());
+          if (overlapEnd > overlapStart) breakMs += (overlapEnd - overlapStart);
+          cursorDay.setDate(cursorDay.getDate() + 1);
+        }
+      }
+      return Math.round((Math.max(0, diffMs - breakMs) / 3600000) * 100) / 100;
+    }
+
+    function updatePreviewHoursBadge() {
+      const hours = calcPreviewHours();
+      document.getElementById('previewHoursBadge').textContent = `預估 ${hours} 小時`;
+    }
 
     function getSavedEmployees() {
       try {
@@ -295,6 +363,15 @@
       fill('endHour', hours, curHour);
       fill('startMinute', minutes, curMinute);
       fill('endMinute', minutes, curMinute);
+
+      [
+        'startYear', 'startMonth', 'startDay', 'startHour', 'startMinute',
+        'endYear', 'endMonth', 'endDay', 'endHour', 'endMinute',
+        'lunchBreakSelect'
+      ].forEach(id => {
+        document.getElementById(id).addEventListener('change', updatePreviewHoursBadge);
+      });
+      updatePreviewHoursBadge();
     }
 
     function compressImage(file) {
@@ -586,6 +663,7 @@
 
       const startDate = `${startYear}${startMonth}${startDay} ${startHour}${startMinute}`;
       const endDate = `${endYear}${endMonth}${endDay} ${endHour}${endMinute}`;
+      const lunchBreak = document.getElementById('lunchBreakSelect').value;
       const leaveType = document.getElementById('leaveType').value;
       const note = document.getElementById('noteInput').value.trim();
       const filterEmp = document.getElementById('filterEmployeeSelect').value;
@@ -601,6 +679,7 @@
           body: JSON.stringify({
             employee,
             leaveType,
+            lunchBreak,
             startYear,
             startMonth,
             startDay,
