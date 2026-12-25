@@ -128,23 +128,44 @@
   </div>
 
   <script>
-    const API_URL = 'https://script.google.com/macros/s/AKfycbz174e_XHUruvlGODZ7VlxB8jMMqV6KIwDw0VF-z2E3VN-ouWBGZhpKkDkXlAJm3rsCOw/exec';
-    const STORAGE_KEY = 'leave_system_employees_v1';
+    const API_URL = 'https://script.google.com/macros/s/AKfycby9BKNPW9btWWCrtnl_bVDbMEq21Iu_fIjBGh5wuFgqykKtgajTIaJPmYgOvHipKoYazQ/exec';
+    const STORAGE_KEY = 'leave_system_employees_shared';
+    const LEGACY_KEYS = ['leave_system_employees_v1'];
 
     let compressedImageBase64 = '';
     let latestRows = [];
+    let cloudEmployees = [];
 
     function getSavedEmployees() {
       try {
-        const list = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-        return Array.isArray(list) ? list : [];
+        const merged = [];
+        for (const key of [STORAGE_KEY, ...LEGACY_KEYS]) {
+          const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+          if (Array.isArray(parsed)) {
+            for (const name of parsed) {
+              const clean = String(name || '').trim();
+              if (clean && !merged.includes(clean)) merged.push(clean);
+            }
+          }
+        }
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+        return merged;
       } catch {
         return [];
       }
     }
 
     function saveEmployees(list) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+      const cleanList = Array.from(new Set((list || []).map(n => String(n || '').trim()).filter(Boolean)));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(cleanList));
+    }
+
+    function getAllEmployees(rows = latestRows) {
+      return Array.from(new Set([
+        ...cloudEmployees,
+        ...getSavedEmployees(),
+        ...(rows || []).map(r => String(r.employee || '').trim()).filter(Boolean)
+      ]));
     }
 
     function getCurrentRocMonthKey() {
@@ -158,15 +179,12 @@
       return String(str || '').replace(/\b0+(\d{3}\/)/g, '$1');
     }
 
-    function syncFilterOptions(rows = []) {
+    function syncFilterOptions(rows = latestRows) {
       const filterEmpSelect = document.getElementById('filterEmployeeSelect');
       const filterMonthSelect = document.getElementById('filterMonthSelect');
 
       const currentEmp = filterEmpSelect.value;
-      const names = Array.from(new Set([
-        ...getSavedEmployees(),
-        ...rows.map(r => r.employee).filter(Boolean)
-      ]));
+      const names = getAllEmployees(rows);
       filterEmpSelect.innerHTML = '<option value="">全部員工</option>' +
         names.map(name => `<option value="${name}">${name}</option>`).join('');
       if (currentEmp && names.includes(currentEmp)) {
@@ -176,7 +194,7 @@
       const defaultMonth = filterMonthSelect.dataset.initialized ? filterMonthSelect.value : getCurrentRocMonthKey();
       const months = Array.from(new Set([
         getCurrentRocMonthKey(),
-        ...rows.map(r => r.monthKey).filter(Boolean)
+        ...(rows || []).map(r => r.monthKey).filter(Boolean)
       ])).sort().reverse();
       filterMonthSelect.innerHTML = '<option value="">全部月份</option>' +
         months.map(m => `<option value="${m}">${m}</option>`).join('');
@@ -188,15 +206,32 @@
       filterMonthSelect.dataset.initialized = '1';
     }
 
-    function renderEmployeeSelect(selectedName = '') {
+    function renderEmployeeSelect(selectedName = '', rows = latestRows) {
       const select = document.getElementById('employeeSelect');
-      const employees = getSavedEmployees();
+      const currentSelected = selectedName || select.value;
+      const employees = getAllEmployees(rows);
       select.innerHTML = '<option value="">請選擇或新增員工</option>' +
         employees.map(name => `<option value="${name}">${name}</option>`).join('');
-      if (selectedName && employees.includes(selectedName)) {
-        select.value = selectedName;
+      if (currentSelected && employees.includes(currentSelected)) {
+        select.value = currentSelected;
       }
-      syncFilterOptions(latestRows);
+      syncFilterOptions(rows);
+    }
+
+    async function loadCloudEmployees() {
+      try {
+        const url = new URL(API_URL);
+        url.searchParams.set('action', 'employees');
+        const res = await fetch(url.toString());
+        const data = await res.json();
+        if (data && Array.isArray(data.employees)) {
+          cloudEmployees = data.employees.map(n => String(n || '').trim()).filter(Boolean);
+          saveEmployees([...getSavedEmployees(), ...cloudEmployees]);
+          renderEmployeeSelect();
+        }
+      } catch {
+        // 離線或失敗時仍保留本機清單
+      }
     }
 
     function updateClock() {
@@ -277,28 +312,57 @@
       previewBox.classList.remove('hidden');
     });
 
-    document.getElementById('addEmployeeBtn').addEventListener('click', () => {
+    document.getElementById('addEmployeeBtn').addEventListener('click', async () => {
       const name = prompt('請輸入新員工姓名：')?.trim();
       if (!name) return;
-      const list = getSavedEmployees();
-      if (!list.includes(name)) {
-        list.push(name);
-        saveEmployees(list);
-      }
+      saveEmployees([...getSavedEmployees(), name]);
+      if (!cloudEmployees.includes(name)) cloudEmployees.push(name);
       renderEmployeeSelect(name);
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'addEmployee', employee: name })
+        });
+        const data = await res.json();
+        if (data && Array.isArray(data.employees)) {
+          cloudEmployees = data.employees;
+          saveEmployees([...getSavedEmployees(), ...cloudEmployees]);
+          renderEmployeeSelect(name);
+        }
+      } catch {
+        // 雲端同步失敗時仍保留本機
+      }
     });
 
-    document.getElementById('removeEmployeeBtn').addEventListener('click', () => {
+    document.getElementById('removeEmployeeBtn').addEventListener('click', async () => {
       const select = document.getElementById('employeeSelect');
       const current = select.value;
       if (!current) {
         alert('請先選擇要移除的員工');
         return;
       }
-      if (!confirm(`確定要移除「${current}」嗎？`)) return;
-      const next = getSavedEmployees().filter(n => n !== current);
-      saveEmployees(next);
+      if (!confirm(`確定要移除「${current}」嗎？（試算表既有請假紀錄不會刪除）`)) return;
+      saveEmployees(getSavedEmployees().filter(n => n !== current));
+      cloudEmployees = cloudEmployees.filter(n => n !== current);
       renderEmployeeSelect('');
+
+      try {
+        const res = await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'removeEmployee', employee: current })
+        });
+        const data = await res.json();
+        if (data && Array.isArray(data.employees)) {
+          cloudEmployees = data.employees;
+          saveEmployees(cloudEmployees);
+          renderEmployeeSelect('');
+        }
+      } catch {
+        // 忽略網路錯誤
+      }
     });
 
     function renderMonthlySummary(rows, filterEmp, filterMonth) {
@@ -404,7 +468,7 @@
         if (!filterEmp && !filterMonth) {
           latestRows = rows;
         }
-        syncFilterOptions(rows.length ? rows : latestRows);
+        renderEmployeeSelect('', rows.length ? rows : latestRows);
 
         const filtered = rows.filter(r =>
           (!filterEmp || String(r.employee || '').trim() === filterEmp) &&
@@ -457,6 +521,7 @@
           });
         });
       } catch (err) {
+        renderEmployeeSelect('');
         list.innerHTML = '<div class="text-center py-4 text-rose-500 text-xs">讀取失敗，請稍後再試</div>';
       }
     }
@@ -526,6 +591,7 @@
           document.getElementById('imageInput').value = '';
           document.getElementById('previewBox').classList.add('hidden');
           document.getElementById('noteInput').value = '';
+          await loadCloudEmployees();
           await loadRecords();
         } else {
           alert('送出失敗：' + (result.message || '未知錯誤'));
@@ -538,12 +604,16 @@
       }
     });
 
-    document.getElementById('refreshBtn').addEventListener('click', loadRecords);
+    document.getElementById('refreshBtn').addEventListener('click', async () => {
+      await loadCloudEmployees();
+      await loadRecords();
+    });
 
     renderEmployeeSelect();
     updateClock();
     setInterval(updateClock, 1000);
     initDateSelects();
+    loadCloudEmployees();
     loadRecords();
   </script>
 </body>
