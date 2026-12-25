@@ -98,7 +98,7 @@
 
       <!-- 紀錄區 -->
       <section class="rounded-2xl border border-slate-200 p-4 space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="space-y-2">
           <h2 class="text-sm font-semibold text-slate-800">請假紀錄</h2>
           <div class="flex flex-wrap items-center gap-1.5">
             <select id="filterEmployeeSelect" class="text-xs rounded-lg border border-slate-300 px-2 py-1 bg-white">
@@ -110,17 +110,11 @@
             <button id="deleteSelectedBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium">
               刪除勾選
             </button>
+            <button id="selectAllBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 font-medium">
+              全選以下請假紀錄
+            </button>
             <button id="refreshBtn" type="button" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200">重新整理</button>
           </div>
-        </div>
-
-        <!-- 全選列 -->
-        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-xs text-slate-600">
-          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
-            <input id="selectAllRecords" type="checkbox" class="rounded border-slate-300" />
-            <span>全選目前紀錄</span>
-          </label>
-          <span id="selectedCountText" class="text-slate-400">已選 0 筆</span>
         </div>
 
         <!-- 員工當月各假別總時數統計 -->
@@ -188,26 +182,19 @@
       return String(str || '').replace(/\b0+(\d{3}\/)/g, '$1');
     }
 
-    function updateSelectAllState() {
+    function updateSelectAllBtnState() {
       const checks = Array.from(document.querySelectorAll('.record-check'));
-      const checkedCount = checks.filter(el => el.checked).length;
-      const selectAll = document.getElementById('selectAllRecords');
-      const countText = document.getElementById('selectedCountText');
-
+      const btn = document.getElementById('selectAllBtn');
       if (!checks.length) {
-        selectAll.checked = false;
-        selectAll.indeterminate = false;
-      } else if (checkedCount === 0) {
-        selectAll.checked = false;
-        selectAll.indeterminate = false;
-      } else if (checkedCount === checks.length) {
-        selectAll.checked = true;
-        selectAll.indeterminate = false;
-      } else {
-        selectAll.checked = false;
-        selectAll.indeterminate = true;
+        btn.textContent = '全選以下請假紀錄';
+        btn.disabled = true;
+        btn.classList.add('opacity-50');
+        return;
       }
-      countText.textContent = `已選 ${checkedCount} 筆`;
+      btn.disabled = false;
+      btn.classList.remove('opacity-50');
+      const allChecked = checks.every(el => el.checked);
+      btn.textContent = allChecked ? '取消全選' : '全選以下請假紀錄';
     }
 
     function syncFilterOptions(rows = latestRows) {
@@ -396,12 +383,14 @@
       }
     });
 
-    document.getElementById('selectAllRecords').addEventListener('change', (e) => {
-      const checked = e.target.checked;
-      document.querySelectorAll('.record-check').forEach(el => {
-        el.checked = checked;
+    document.getElementById('selectAllBtn').addEventListener('click', () => {
+      const checks = Array.from(document.querySelectorAll('.record-check'));
+      if (!checks.length) return;
+      const shouldSelectAll = !checks.every(el => el.checked);
+      checks.forEach(el => {
+        el.checked = shouldSelectAll;
       });
-      updateSelectAllState();
+      updateSelectAllBtnState();
     });
 
     function renderMonthlySummary(rows, filterEmp, filterMonth) {
@@ -518,7 +507,7 @@
 
         if (!filtered.length) {
           list.innerHTML = '<div class="text-center py-4 text-slate-400 text-xs">尚無請假紀錄</div>';
-          updateSelectAllState();
+          updateSelectAllBtnState();
           return;
         }
         list.innerHTML = filtered.map(r => `
@@ -541,9 +530,9 @@
         `).join('');
 
         document.querySelectorAll('.record-check').forEach(cb => {
-          cb.addEventListener('change', updateSelectAllState);
+          cb.addEventListener('change', updateSelectAllBtnState);
         });
-        updateSelectAllState();
+        updateSelectAllBtnState();
 
         document.querySelectorAll('.delete-one-btn').forEach(btn => {
           btn.addEventListener('click', async () => {
@@ -567,7 +556,7 @@
         });
       } catch (err) {
         renderEmployeeSelect('');
-        updateSelectAllState();
+        updateSelectAllBtnState();
         list.innerHTML = '<div class="text-center py-4 text-rose-500 text-xs">讀取失敗，請稍後再試</div>';
       }
     }
