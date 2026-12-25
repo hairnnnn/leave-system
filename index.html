@@ -114,6 +114,15 @@
           </div>
         </div>
 
+        <!-- 全選列 -->
+        <div class="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-100 text-xs text-slate-600">
+          <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+            <input id="selectAllRecords" type="checkbox" class="rounded border-slate-300" />
+            <span>全選目前紀錄</span>
+          </label>
+          <span id="selectedCountText" class="text-slate-400">已選 0 筆</span>
+        </div>
+
         <!-- 員工當月各假別總時數統計 -->
         <div id="monthlySummaryBox" class="hidden rounded-xl border border-emerald-100 bg-emerald-50/60 p-3 space-y-1.5">
           <div id="monthlySummaryTitle" class="text-xs font-semibold text-emerald-900"></div>
@@ -177,6 +186,28 @@
 
     function normalizeRocDisplay(str) {
       return String(str || '').replace(/\b0+(\d{3}\/)/g, '$1');
+    }
+
+    function updateSelectAllState() {
+      const checks = Array.from(document.querySelectorAll('.record-check'));
+      const checkedCount = checks.filter(el => el.checked).length;
+      const selectAll = document.getElementById('selectAllRecords');
+      const countText = document.getElementById('selectedCountText');
+
+      if (!checks.length) {
+        selectAll.checked = false;
+        selectAll.indeterminate = false;
+      } else if (checkedCount === 0) {
+        selectAll.checked = false;
+        selectAll.indeterminate = false;
+      } else if (checkedCount === checks.length) {
+        selectAll.checked = true;
+        selectAll.indeterminate = false;
+      } else {
+        selectAll.checked = false;
+        selectAll.indeterminate = true;
+      }
+      countText.textContent = `已選 ${checkedCount} 筆`;
     }
 
     function syncFilterOptions(rows = latestRows) {
@@ -365,6 +396,14 @@
       }
     });
 
+    document.getElementById('selectAllRecords').addEventListener('change', (e) => {
+      const checked = e.target.checked;
+      document.querySelectorAll('.record-check').forEach(el => {
+        el.checked = checked;
+      });
+      updateSelectAllState();
+    });
+
     function renderMonthlySummary(rows, filterEmp, filterMonth) {
       const box = document.getElementById('monthlySummaryBox');
       const title = document.getElementById('monthlySummaryTitle');
@@ -479,6 +518,7 @@
 
         if (!filtered.length) {
           list.innerHTML = '<div class="text-center py-4 text-slate-400 text-xs">尚無請假紀錄</div>';
+          updateSelectAllState();
           return;
         }
         list.innerHTML = filtered.map(r => `
@@ -499,6 +539,11 @@
             </div>
           </div>
         `).join('');
+
+        document.querySelectorAll('.record-check').forEach(cb => {
+          cb.addEventListener('change', updateSelectAllState);
+        });
+        updateSelectAllState();
 
         document.querySelectorAll('.delete-one-btn').forEach(btn => {
           btn.addEventListener('click', async () => {
@@ -522,6 +567,7 @@
         });
       } catch (err) {
         renderEmployeeSelect('');
+        updateSelectAllState();
         list.innerHTML = '<div class="text-center py-4 text-rose-500 text-xs">讀取失敗，請稍後再試</div>';
       }
     }
